@@ -9,6 +9,7 @@ Phosphor LAN keeps communication on your local network. It supports browser-tab 
 - [Table of Contents](#table-of-contents)
 - [Phosphor LAN](#phosphor-lan)
 - [Features](#features)
+- [Architecture](#architecture)
 - [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
@@ -35,6 +36,66 @@ Phosphor LAN keeps communication on your local network. It supports browser-tab 
 - **Optional TOTP app lock** - protect the local profile with a browser-native TOTP implementation
 - **Desktop app** - build and run as a Windows Tauri application
 - **Responsive themes** - Carbon, Emerald, Blue, and Violet palettes with dark and light modes
+
+## Architecture
+
+[![Architecture diagram of dophongduc/phosphor-lan--1-](https://gitdiagram.com/dophongduc/phosphor-lan--1-/diagram.png)](https://gitdiagram.com/dophongduc/phosphor-lan--1-?utm_source=readme&utm_medium=picture)
+
+Phosphor LAN uses a browser-first, server-optional architecture. The React interface is packaged as a static Vite web app or as a Tauri desktop shell, while communication is selected based on where the peers are located.
+
+```mermaid
+flowchart LR
+    subgraph Hosts["Application Hosts"]
+        Browser["Browser / PWA"]
+        Desktop["Tauri Desktop Shell"]
+    end
+
+    subgraph Core["Phosphor LAN Core"]
+        UI["React 19 UI"]
+        State["App State & localStorage"]
+        Transport["OfflineTransport"]
+    end
+
+    subgraph Local["Local Communication"]
+        Tabs["BroadcastChannel"]
+        P2P["WebRTC Data Channels"]
+        Media["WebRTC Audio / Video"]
+    end
+
+    subgraph Optional["Optional LAN Kit"]
+        HTTP["FastAPI & Static Files"]
+        WS["WebSocket Relay"]
+        UDP["UDP Discovery"]
+    end
+
+    Browser --> UI
+    Desktop --> UI
+    UI --> State
+    UI --> Transport
+    Transport --> Tabs
+    Transport --> P2P
+    Transport --> Media
+    Transport --> HTTP
+    HTTP --> WS
+    HTTP --> UDP
+```
+
+### Communication paths
+
+| Path | Transport | Typical use |
+|---|---|---|
+| Browser tabs on one device | `BroadcastChannel` | Presence, chat, and same-origin tab discovery |
+| Nearby devices | Manual-signaling WebRTC data channels | Direct chat and file transfer without a relay |
+| Voice and video | WebRTC media tracks plus the Web Audio API | Microphone and camera calls over the LAN |
+| Multi-device room | FastAPI HTTP + WebSocket relay | Room chat and LAN-wide discovery |
+| Discovery | UDP broadcast on port `54321` | Find LAN Kit hosts on the local subnet |
+| Desktop host | Tauri 2 wrapping the Vite app | Native Windows application shell |
+
+### Data and persistence
+
+- User preferences, theme settings, rooms, and optional TOTP configuration are stored in browser `localStorage`.
+- In-session messages, peer presence, media streams, and shared files remain in memory.
+- The WebRTC and LAN Kit paths send content only across the local network; no cloud chat service or external CDN is required.
 
 ## How To Use Offline (No Internet Needed)
 
