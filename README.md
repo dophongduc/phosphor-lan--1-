@@ -293,7 +293,9 @@ This project was designed, built, and iterated on in **Google AI Studio Build** 
 - **Media:** `navigator.mediaDevices.getUserMedia`, Web Audio API, and live audio/video streams
 - **QR:** A self-contained Canvas QR encoder and optional browser `BarcodeDetector` scanner
 - **Security:** Web Crypto API for native HMAC-SHA1 TOTP app locking
-- **Optional LAN server:** Python, FastAPI, WebSockets, and UDP broadcast discovery
+- **Optional LAN server:** 
+Python LAN: Python, FastAPI, WebSockets, UDP broadcast discovery.
+Swift LAN: Swift 5.9+, Vapor 4, WebSockets, Swift Concurrency (actor)
 
 ## Contributing
 
@@ -307,4 +309,5 @@ Contributions are welcome. Before submitting a pull request:
 
 ## License
 
-MIT License
+  GNU GENERAL PUBLIC LICENSE
+  Version 3, 29 June 2007
