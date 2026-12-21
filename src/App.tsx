@@ -30,6 +30,7 @@ import { TotpLockScreen } from './components/TotpLockScreen';
 import { GuideModal } from './components/GuideModal';
 import { ConnectQrModal } from './components/ConnectQrModal';
 import { VoiceBar } from './components/VoiceBar';
+import { AppearanceMenu } from './components/AppearanceMenu';
 import {
   GuideIcon,
   HashIcon,
@@ -1443,6 +1444,15 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-2 lg:justify-self-end">
             {/* Mobile Right Quick Actions Pill */}
             <div className="apple-pill flex shrink-0 items-center gap-0.5 rounded-full p-1 md:hidden">
+              <AppearanceMenu
+                palette={palette}
+                mode={mode}
+                soundEnabled={soundEnabled}
+                onChangePalette={setPalette}
+                onToggleMode={() => setMode((m) => (m === 'dark' ? 'light' : 'dark'))}
+                onToggleSound={() => setSoundEnabled((v) => !v)}
+                compact
+              />
               <button
                 type="button"
                 onClick={() => setShowConnectQr(true)}
@@ -1461,12 +1471,21 @@ export default function App() {
               </button>
             </div>
 
-            {/* Tablet Brand Pill (md only) */}
-            <div className="apple-pill hidden h-[44px] items-center gap-2 rounded-full px-4 md:inline-flex lg:hidden">
+            {/* Tablet Brand + Appearance Pill (md only) */}
+            <div className="apple-pill hidden h-[44px] items-center gap-2 rounded-full pl-4 pr-1 md:inline-flex lg:hidden">
               <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--md-sys-color-primary)]" aria-hidden="true" />
               <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
                 Phosphor LAN
               </span>
+              <AppearanceMenu
+                palette={palette}
+                mode={mode}
+                soundEnabled={soundEnabled}
+                onChangePalette={setPalette}
+                onToggleMode={() => setMode((m) => (m === 'dark' ? 'light' : 'dark'))}
+                onToggleSound={() => setSoundEnabled((v) => !v)}
+                compact
+              />
             </div>
 
             {/* Desktop Right Room Action Pill */}
@@ -1525,13 +1544,29 @@ export default function App() {
                   <TrashIcon className="h-3.5 w-3.5" />
                   <span className="hidden xl:inline">Clear</span>
                 </button>
+                <AppearanceMenu
+                  palette={palette}
+                  mode={mode}
+                  soundEnabled={soundEnabled}
+                  onChangePalette={setPalette}
+                  onToggleMode={() => setMode((m) => (m === 'dark' ? 'light' : 'dark'))}
+                  onToggleSound={() => setSoundEnabled((v) => !v)}
+                />
               </div>
             ) : (
-              <div className="apple-pill hidden h-[44px] items-center gap-2 rounded-full px-4 lg:inline-flex">
+              <div className="apple-pill hidden h-[44px] items-center gap-2 rounded-full pl-4 pr-1 lg:inline-flex">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--md-sys-color-primary)]" aria-hidden="true" />
                 <span className="whitespace-nowrap text-sm font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
                   Phosphor LAN
                 </span>
+                <AppearanceMenu
+                  palette={palette}
+                  mode={mode}
+                  soundEnabled={soundEnabled}
+                  onChangePalette={setPalette}
+                  onToggleMode={() => setMode((m) => (m === 'dark' ? 'light' : 'dark'))}
+                  onToggleSound={() => setSoundEnabled((v) => !v)}
+                />
               </div>
             )}
           </div>
@@ -1573,7 +1608,6 @@ export default function App() {
           typingUsers={typingUsers}
           palette={palette}
           mode={mode}
-          soundEnabled={soundEnabled}
           mobileSidebarOpen={mobileSidebarOpen}
           onCloseMobileSidebar={() => setMobileSidebarOpen(false)}
           onSelectChannel={selectChannel}
@@ -1591,9 +1625,6 @@ export default function App() {
           }}
           onPickFile={handlePickFile}
           onClearChannel={() => setMessages((prev) => prev.filter((m) => m.channelId !== activeChannel))}
-          onChangePalette={setPalette}
-          onToggleMode={() => setMode((m) => (m === 'dark' ? 'light' : 'dark'))}
-          onToggleSound={() => setSoundEnabled((v) => !v)}
           onOpenConnectQr={() => setShowConnectQr(true)}
           voiceJoined={voiceJoined}
           voiceMuted={voiceMuted}

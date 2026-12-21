@@ -614,3 +614,354 @@ ${LAN_KIT_HOW_IT_WORKS.map((item) => `- ${item.title}: ${item.body}`).join('\n')
 ${LAN_KIT_WINDOWS_STEPS}
 \`\`\`
 `;
+
+export const LAN_KIT_SWIFT_TREE = `phosphor-lan-swift/
+├── Package.swift          # SwiftPM manifest (Vapor 4)
+├── Sources/
+│   └── App/
+│       └── main.swift     # LAN WebSocket relay + /api/info + static client host
+├── static/
+│   └── index.html         # Same single-file offline chat client as Python LAN Kit
+└── README.md              # Windows 11 Swift run & firewall notes`;
+
+export const LAN_KIT_SWIFT_PACKAGE = `// swift-tools-version:5.9
+import PackageDescription
+
+let package = Package(
+    name: "PhosphorLanSwift",
+    platforms: [
+        .macOS(.v13)
+    ],
+    dependencies: [
+        .package(url: "https://github.com/vapor/vapor.git", from: "4.100.0")
+    ],
+    targets: [
+        .executableTarget(
+            name: "App",
+            dependencies: [
+                .product(name: "Vapor", package: "vapor")
+            ]
+        )
+    ]
+)
+`;
+
+export const LAN_KIT_SWIFT_MAIN = `import Foundation
+import Vapor
+
+// Phosphor LAN — Offline Local Wi-Fi / Hotspot Chat Server (Swift + Vapor)
+// Works on Windows 11, macOS, and Linux using the exact same JSON protocol
+// and static/index.html client as the Python LAN Kit.
+
+let httpPort = Int(Environment.get("LAN_CHAT_PORT") ?? "8000") ?? 8000
+let localIp = Environment.get("LAN_CHAT_IP") ?? "<your-local-ip>"
+let maxFileBytes = 5 * 1024 * 1024 // 5 MB in-memory cap
+let nodeId = String(UUID().uuidString.prefix(8))
+let hostName = ProcessInfo.processInfo.hostName
+
+struct PeerUser: Content {
+    var id: String
+    var nick: String
+    var ip: String
+    var room: String
+    var joinedAt: Int64
+}
+
+actor ChatHub {
+    private var clients: [String: WebSocket] = [:]
+    private var users: [String: PeerUser] = [:]
+    private var rooms: Set<String> = ["general", "hardware", "files"]
+
+    func sortedRooms() -> [String] {
+        rooms.sorted()
+    }
+
+    func userList() -> [PeerUser] {
+        Array(users.values)
+    }
+
+    func addRoom(_ room: String) {
+        rooms.insert(room)
+    }
+
+    func join(_ user: PeerUser, ws: WebSocket) {
+        clients[user.id] = ws
+        users[user.id] = user
+    }
+
+    func leave(id: String) -> PeerUser? {
+        clients.removeValue(forKey: id)
+        return users.removeValue(forKey: id)
+    }
+
+    func updateNick(id: String, nick: String) -> String? {
+        guard var existing = users[id] else { return nil }
+        let old = existing.nick
+        existing.nick = nick
+        users[id] = existing
+        return old
+    }
+
+    func sendJSON(_ object: [String: Any], to id: String) async {
+        guard let ws = clients[id],
+              let data = try? JSONSerialization.data(withJSONObject: object),
+              let text = String(data: data, encoding: .utf8) else { return }
+        try? await ws.send(text)
+    }
+
+    func broadcastJSON(_ object: [String: Any]) async {
+        guard let data = try? JSONSerialization.data(withJSONObject: object),
+              let text = String(data: data, encoding: .utf8) else { return }
+        for (id, ws) in clients {
+            do {
+                try await ws.send(text)
+            } catch {
+                clients.removeValue(forKey: id)
+                users.removeValue(forKey: id)
+            }
+        }
+    }
+
+    func serializeUsers() -> [[String: Any]] {
+        users.values.map { u in
+            [
+                "id": u.id,
+                "nick": u.nick,
+                "ip": u.ip,
+                "room": u.room,
+                "joinedAt": u.joinedAt,
+            ]
+        }
+    }
+}
+
+let hub = ChatHub()
+let staticIndexPath = FileManager.default.currentDirectoryPath + "/static/index.html"
+
+func runServer() throws {
+    var env = try Environment.detect()
+    try LoggingSystem.bootstrap(from: &env)
+    let app = Application(env)
+    defer { app.shutdown() }
+
+    app.http.server.configuration.hostname = "0.0.0.0"
+    app.http.server.configuration.port = httpPort
+    app.routes.defaultMaxBodySize = "12mb"
+
+    print("========================================================")
+    print("  PHOSPHOR LAN  |  SWIFT OFFLINE LOCAL CHAT SERVER")
+    print("  Host Node : \\(hostName) (\\(nodeId))")
+    print("  This PC   : http://127.0.0.1:\\(httpPort)")
+    print("  LAN / Mob : http://\\(localIp):\\(httpPort)")
+    print("========================================================")
+
+    app.get { req -> Response in
+        if FileManager.default.fileExists(atPath: staticIndexPath) {
+            return req.fileio.streamFile(at: staticIndexPath)
+        }
+        return Response(
+            status: .notFound,
+            body: .init(string: "Place static/index.html next to Package.swift and restart.")
+        )
+    }
+
+    app.get("api", "info") { _ async -> Response in
+        let rooms = await hub.sortedRooms()
+        let users = await hub.serializeUsers()
+        let payload: [String: Any] = [
+            "nodeId": nodeId,
+            "host": hostName,
+            "ip": localIp,
+            "port": httpPort,
+            "engine": "swift-vapor",
+            "rooms": rooms,
+            "users": users,
+            "nodes": [],
+        ]
+        let data = (try? JSONSerialization.data(withJSONObject: payload)) ?? Data("{}".utf8)
+        return Response(
+            status: .ok,
+            headers: ["Content-Type": "application/json"],
+            body: .init(data: data)
+        )
+    }
+
+    app.webSocket("ws") { req, ws in
+        let uid = String(UUID().uuidString.prefix(6)).uppercased()
+        let clientIp = req.remoteAddress?.ipAddress ?? "local"
+        let user = PeerUser(
+            id: uid,
+            nick: "node-\\(uid.prefix(4).lowercased())",
+            ip: clientIp,
+            room: "general",
+            joinedAt: Int64(Date().timeIntervalSince1970 * 1000)
+        )
+
+        Task {
+            await hub.join(user, ws: ws)
+            let rooms = await hub.sortedRooms()
+            let users = await hub.serializeUsers()
+            await hub.sendJSON([
+                "type": "welcome",
+                "you": [
+                    "id": user.id,
+                    "nick": user.nick,
+                    "ip": user.ip,
+                    "room": user.room,
+                    "joinedAt": user.joinedAt,
+                ],
+                "rooms": rooms,
+                "users": users,
+                "nodes": [],
+                "serverIp": localIp,
+                "serverPort": httpPort,
+            ], to: uid)
+            await hub.broadcastJSON([
+                "type": "users",
+                "users": users,
+                "notice": "\\(user.nick) joined the LAN (Swift).",
+            ])
+        }
+
+        ws.onText { _, raw in
+            guard let data = raw.data(using: .utf8),
+                  let msg = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let kind = msg["type"] as? String else { return }
+
+            Task {
+                if kind == "nick", let rawNick = msg["nick"] as? String {
+                    let filtered = rawNick
+                        .trimmingCharacters(in: .whitespacesAndNewlines)
+                        .filter { $0.isLetter || $0.isNumber || "-_ ".contains($0) }
+                    let clean = String(filtered.prefix(20))
+                    if !clean.isEmpty, let old = await hub.updateNick(id: uid, nick: clean) {
+                        let users = await hub.serializeUsers()
+                        await hub.broadcastJSON([
+                            "type": "users",
+                            "users": users,
+                            "notice": "\\(old) is now known as \\(clean).",
+                        ])
+                    }
+                } else if kind == "chat", let rawText = msg["text"] as? String {
+                    let text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if text.isEmpty { return }
+                    let room = ((msg["room"] as? String) ?? "general").lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                    let safeRoom = room.isEmpty ? "general" : room
+                    await hub.addRoom(safeRoom)
+                    let target = msg["targetId"] as? String
+                    let users = await hub.userList()
+                    let senderNick = users.first(where: { $0.id == uid })?.nick ?? user.nick
+                    var payload: [String: Any] = [
+                        "type": "chat",
+                        "id": String(UUID().uuidString.prefix(10)),
+                        "room": safeRoom,
+                        "senderId": uid,
+                        "senderNick": senderNick,
+                        "text": String(text.prefix(4000)),
+                        "ts": Int64(Date().timeIntervalSince1970 * 1000),
+                    ]
+                    if let target, !target.isEmpty {
+                        payload["targetId"] = target
+                        await hub.sendJSON(payload, to: uid)
+                        if target != uid {
+                            await hub.sendJSON(payload, to: target)
+                        }
+                    } else {
+                        await hub.broadcastJSON(payload)
+                    }
+                } else if kind == "file", let dataUrl = msg["dataUrl"] as? String {
+                    let size = (msg["size"] as? Int) ?? 0
+                    if !dataUrl.hasPrefix("data:") || size > maxFileBytes || dataUrl.count > maxFileBytes * 2 {
+                        await hub.sendJSON(["type": "error", "text": "File exceeds 5 MB offline limit."], to: uid)
+                        return
+                    }
+                    let room = ((msg["room"] as? String) ?? "general").lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+                    let safeRoom = room.isEmpty ? "general" : room
+                    let rawName = (msg["name"] as? String) ?? "file.bin"
+                    let fileName = String((rawName as NSString).lastPathComponent.prefix(120))
+                    let mime = (msg["mime"] as? String) ?? "application/octet-stream"
+                    let target = msg["targetId"] as? String
+                    let users = await hub.userList()
+                    let senderNick = users.first(where: { $0.id == uid })?.nick ?? user.nick
+                    var payload: [String: Any] = [
+                        "type": "file",
+                        "id": String(UUID().uuidString.prefix(10)),
+                        "room": safeRoom,
+                        "senderId": uid,
+                        "senderNick": senderNick,
+                        "name": fileName,
+                        "size": size,
+                        "mime": mime,
+                        "dataUrl": dataUrl,
+                        "ts": Int64(Date().timeIntervalSince1970 * 1000),
+                    ]
+                    if let target, !target.isEmpty {
+                        payload["targetId"] = target
+                        await hub.sendJSON(payload, to: uid)
+                        if target != uid {
+                            await hub.sendJSON(payload, to: target)
+                        }
+                    } else {
+                        await hub.broadcastJSON(payload)
+                    }
+                }
+            }
+        }
+
+        ws.onClose.whenComplete { _ in
+            Task {
+                if let left = await hub.leave(id: uid) {
+                    let users = await hub.serializeUsers()
+                    await hub.broadcastJSON([
+                        "type": "users",
+                        "users": users,
+                        "notice": "\\(left.nick) disconnected.",
+                    ])
+                }
+            }
+        }
+    }
+
+    try app.run()
+}
+
+try runServer()
+`;
+
+export const LAN_KIT_SWIFT_WINDOWS_STEPS = `# 1. Create the SwiftPM folder layout and place Package.swift, Sources\\App\\main.swift, and static\\index.html
+mkdir phosphor-lan-swift\\Sources\\App
+mkdir phosphor-lan-swift\\static
+cd phosphor-lan-swift
+
+# 2. Verify your Windows Swift toolchain
+swift --version
+
+# 3. Allow local Wi-Fi / Hotspot TCP port 8000 in Windows 11 Firewall (Run PowerShell as Admin once)
+New-NetFirewallRule -DisplayName "Phosphor LAN TCP 8000" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 8000 -Profile Private
+
+# 4. Find your Dell's local hotspot/Wi-Fi IP (e.g., 192.168.137.1)
+ipconfig
+
+# 5. Build and run (first build fetches Vapor once; afterward runs 100% offline!)
+$env:LAN_CHAT_IP="192.168.137.1"
+swift run
+
+# 6. Connect phones (iOS / Android) or other laptops on the SAME Wi-Fi or Windows Mobile Hotspot
+# Open http://192.168.137.1:8000 in Safari or Chrome.`;
+
+export const LAN_KIT_SWIFT_README = `# Phosphor LAN — Swift Offline LAN Server Kit
+
+Drop-in Swift (Vapor 4) replacement for the Python LAN Kit server. Uses the exact same WebSocket JSON protocol and \`static/index.html\` client.
+
+## Folder Structure
+${LAN_KIT_SWIFT_TREE}
+
+## Windows 11 Run Instructions
+\`\`\`powershell
+${LAN_KIT_SWIFT_WINDOWS_STEPS}
+\`\`\`
+
+## Note for iOS Safari
+Plain \`http://<ip>:8000\` supports text chat and file sharing right away. Live mic/camera permissions on iPhone require HTTPS.
+`;
+

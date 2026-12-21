@@ -5,24 +5,71 @@ import {
   LAN_KIT_README,
   LAN_KIT_REQUIREMENTS,
   LAN_KIT_SERVER_PY,
+  LAN_KIT_SWIFT_MAIN,
+  LAN_KIT_SWIFT_PACKAGE,
+  LAN_KIT_SWIFT_README,
+  LAN_KIT_SWIFT_TREE,
+  LAN_KIT_SWIFT_WINDOWS_STEPS,
   LAN_KIT_TREE,
   LAN_KIT_WINDOWS_STEPS,
 } from '../lib/lanKit';
 import { triggerDownload } from '../lib/format';
 import { CheckIcon, CopyIcon, DownloadIcon } from './Icons';
 
-type KitFileTab = 'server.py' | 'static/index.html' | 'requirements.txt' | 'README.md';
+type ServerEngine = 'python' | 'swift';
 
-const KIT_FILES: Record<KitFileTab, { downloadName: string; mime: string; content: string }> = {
-  'server.py': { downloadName: 'server.py', mime: 'text/x-python;charset=utf-8', content: LAN_KIT_SERVER_PY },
-  'static/index.html': { downloadName: 'index.html', mime: 'text/html;charset=utf-8', content: LAN_KIT_INDEX_HTML },
-  'requirements.txt': { downloadName: 'requirements.txt', mime: 'text/plain;charset=utf-8', content: LAN_KIT_REQUIREMENTS },
-  'README.md': { downloadName: 'README.md', mime: 'text/markdown;charset=utf-8', content: LAN_KIT_README },
+interface KitFileEntry {
+  label: string;
+  downloadName: string;
+  mime: string;
+  content: string;
+}
+
+const ENGINE_FILES: Record<ServerEngine, KitFileEntry[]> = {
+  python: [
+    { label: 'server.py', downloadName: 'server.py', mime: 'text/x-python;charset=utf-8', content: LAN_KIT_SERVER_PY },
+    { label: 'static/index.html', downloadName: 'index.html', mime: 'text/html;charset=utf-8', content: LAN_KIT_INDEX_HTML },
+    { label: 'requirements.txt', downloadName: 'requirements.txt', mime: 'text/plain;charset=utf-8', content: LAN_KIT_REQUIREMENTS },
+    { label: 'README.md', downloadName: 'README.md', mime: 'text/markdown;charset=utf-8', content: LAN_KIT_README },
+  ],
+  swift: [
+    { label: 'Sources/App/main.swift', downloadName: 'main.swift', mime: 'text/x-swift;charset=utf-8', content: LAN_KIT_SWIFT_MAIN },
+    { label: 'Package.swift', downloadName: 'Package.swift', mime: 'text/x-swift;charset=utf-8', content: LAN_KIT_SWIFT_PACKAGE },
+    { label: 'static/index.html', downloadName: 'index.html', mime: 'text/html;charset=utf-8', content: LAN_KIT_INDEX_HTML },
+    { label: 'README.md', downloadName: 'README.md', mime: 'text/markdown;charset=utf-8', content: LAN_KIT_SWIFT_README },
+  ],
 };
 
+const SWIFT_HOW_IT_WORKS = [
+  {
+    title: 'Native Swift Concurrency (Actor Hub)',
+    body: 'Sources/App/main.swift uses a Swift actor to coordinate connected WebSocket clients, rooms, nicknames, and direct messages safely across threads with low memory overhead.',
+  },
+  {
+    title: 'Same HTTP & WebSocket Protocol (Port 8000)',
+    body: 'Vapor serves the exact same static/index.html client and /ws JSON protocol as the Python server. Any phone or laptop on the same Wi-Fi or hotspot joins at http://<host-ip>:8000.',
+  },
+  {
+    title: 'Windows, macOS & Linux Ready',
+    body: 'Compiles directly with your existing Windows Swift toolchain via swift run. After Vapor is fetched on the first build, the compiled server runs 100% offline with zero external servers.',
+  },
+];
+
 export function LanKitView() {
-  const [activeTab, setActiveTab] = useState<KitFileTab>('server.py');
+  const [engine, setEngine] = useState<ServerEngine>('python');
+  const [activeFileIdx, setActiveFileIdx] = useState(0);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const files = ENGINE_FILES[engine];
+  const currentFile = files[activeFileIdx] || files[0];
+  const tree = engine === 'python' ? LAN_KIT_TREE : LAN_KIT_SWIFT_TREE;
+  const howItWorks = engine === 'python' ? LAN_KIT_HOW_IT_WORKS : SWIFT_HOW_IT_WORKS;
+  const runSteps = engine === 'python' ? LAN_KIT_WINDOWS_STEPS : LAN_KIT_SWIFT_WINDOWS_STEPS;
+
+  function switchEngine(next: ServerEngine) {
+    setEngine(next);
+    setActiveFileIdx(0);
+  }
 
   async function copy(id: string, text: string) {
     try {
@@ -35,129 +82,185 @@ export function LanKitView() {
   }
 
   function downloadAll() {
-    triggerDownload('requirements.txt', LAN_KIT_REQUIREMENTS);
-    setTimeout(() => triggerDownload('server.py', LAN_KIT_SERVER_PY, 'text/x-python;charset=utf-8'), 150);
-    setTimeout(() => triggerDownload('index.html', LAN_KIT_INDEX_HTML, 'text/html;charset=utf-8'), 300);
-    setTimeout(() => triggerDownload('README.md', LAN_KIT_README, 'text/markdown;charset=utf-8'), 450);
+    files.forEach((f, idx) => {
+      setTimeout(() => triggerDownload(f.downloadName, f.content, f.mime), idx * 150);
+    });
   }
 
-  const currentFile = KIT_FILES[activeTab];
-
   return (
-    <div className="md-scroll flex-1 overflow-y-auto bg-transparent px-4 py-5 sm:px-6">
-      <div className="mx-auto flex max-w-5xl flex-col gap-5">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div>
+    <div className="md-scroll flex-1 overflow-y-auto bg-transparent px-4 pb-8 pt-5 sm:px-6">
+      <div className="mx-auto flex max-w-5xl flex-col gap-4">
+        {/* Top Header Row — single balanced line on tablet & desktop */}
+        <header className="flex flex-col gap-3.5 pb-1 md:flex-row md:items-center md:justify-between md:gap-6">
+          <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
               Offline Windows &amp; LAN Kit
             </h1>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-              Python (FastAPI + WebSockets) with UDP broadcast auto-discovery and a standalone single-file offline chat client for Windows 11, Linux, macOS, Android, and iOS.
+            <p className="mt-1 max-w-xl text-sm leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+              {engine === 'python'
+                ? 'Python (FastAPI + WebSockets) with UDP broadcast discovery and a standalone offline chat client.'
+                : 'Swift (Vapor 4 + WebSockets) with a native actor hub serving the same offline chat client.'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={downloadAll}
-            className="inline-flex min-h-[44px] w-fit shrink-0 items-center gap-2 rounded-[28px] bg-[var(--md-sys-color-primary)] px-5 text-xs font-medium text-[var(--md-sys-color-on-primary)] whitespace-nowrap"
-          >
-            <DownloadIcon className="h-4 w-4" />
-            Download All Files
-          </button>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
+            {/* Engine Switcher Pill */}
+            <div
+              role="tablist"
+              aria-label="LAN server engine"
+              className="apple-pill inline-flex h-[42px] shrink-0 items-center gap-1 rounded-full p-1"
+            >
+              {(
+                [
+                  { id: 'python', label: 'Python LAN' },
+                  { id: 'swift', label: 'Swift LAN' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={engine === opt.id}
+                  onClick={() => switchEngine(opt.id)}
+                  className={`min-h-[32px] whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-all ${
+                    engine === opt.id
+                      ? 'apple-pill-active bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                      : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={downloadAll}
+              className="inline-flex h-[42px] shrink-0 items-center gap-2 rounded-full border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface-container-highest)] px-4 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:border-[var(--md-sys-color-primary)]/40 hover:bg-[var(--md-sys-color-secondary-container)] whitespace-nowrap"
+            >
+              <DownloadIcon className="h-4 w-4 shrink-0" />
+              <span>Download All</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Row 1: Balanced 2-Column Bento (Folder Structure + How It Works) */}
+        <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
+          <section className="apple-inset-card flex flex-col gap-3 rounded-[24px] p-5 lg:col-span-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                1. Folder Structure
+              </h2>
+              <span className="rounded-full border border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface)]/70 px-2.5 py-0.5 text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                {engine === 'python' ? 'Python' : 'Swift'}
+              </span>
+            </div>
+            <pre className="flex-1 overflow-x-auto rounded-[16px] border border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface)]/90 p-4 font-mono-data text-xs leading-6 text-[var(--md-sys-color-on-surface)] md-scroll">
+              {tree}
+            </pre>
+          </section>
+
+          <section className="apple-inset-card flex flex-col gap-3 rounded-[24px] p-5 lg:col-span-7">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
+                2. How It Works
+              </h2>
+              <span className="text-[11px] font-medium text-[var(--md-sys-color-on-surface-variant)]">
+                Zero internet required
+              </span>
+            </div>
+            <div className="flex flex-1 flex-col justify-between gap-2.5">
+              {howItWorks.map((item, idx) => (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-3 rounded-[16px] border border-[var(--md-sys-color-outline-variant)]/35 bg-[var(--md-sys-color-surface)]/70 px-3.5 py-3"
+                >
+                  <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--md-sys-color-primary-container)] text-[11px] font-semibold tabular-nums text-[var(--md-sys-color-on-primary-container)]">
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-semibold text-[var(--md-sys-color-on-surface)]">
+                      {item.title}
+                    </div>
+                    <p className="mt-0.5 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                      {item.body}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         </div>
 
-        <section className="rounded-[24px] bg-[var(--md-sys-color-surface-container)] p-5">
-          <h2 className="mb-3 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-            1. Folder Structure
-          </h2>
-          <pre className="overflow-x-auto rounded-[16px] bg-[var(--md-sys-color-surface-container-low)] p-4 font-mono-data text-xs leading-relaxed text-[var(--md-sys-color-on-surface)] md-scroll">
-            {LAN_KIT_TREE}
-          </pre>
-        </section>
-
-        <section className="flex flex-col gap-3">
-          <h2 className="px-1 text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-            2. How It Works
-          </h2>
-          <div className="grid gap-4 md:grid-cols-3">
-            {LAN_KIT_HOW_IT_WORKS.map((item) => (
-              <div
-                key={item.title}
-                className="rounded-[24px] bg-[var(--md-sys-color-surface-container)] p-5"
-              >
-                <div className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-                  {item.title}
-                </div>
-                <p className="mt-2 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-                  {item.body}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-[24px] bg-[var(--md-sys-color-surface-container)] p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        {/* Row 2: Complete Starter Code with unified toolbar */}
+        <section className="apple-inset-card flex flex-col gap-3.5 rounded-[24px] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
               3. Complete Starter Code
             </h2>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => copy(activeTab, currentFile.content)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] px-4 text-xs font-medium text-[var(--md-sys-color-on-surface)] whitespace-nowrap"
+                onClick={() => copy(`${engine}:${currentFile.label}`, currentFile.content)}
+                className="inline-flex h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface)]/80 px-3.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)] whitespace-nowrap"
               >
-                {copiedId === activeTab ? <CheckIcon className="h-3.5 w-3.5" /> : <CopyIcon className="h-3.5 w-3.5" />}
-                {copiedId === activeTab ? 'Copied' : 'Copy'}
+                {copiedId === `${engine}:${currentFile.label}` ? (
+                  <CheckIcon className="h-3.5 w-3.5" />
+                ) : (
+                  <CopyIcon className="h-3.5 w-3.5" />
+                )}
+                <span>{copiedId === `${engine}:${currentFile.label}` ? 'Copied' : 'Copy Code'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => triggerDownload(currentFile.downloadName, currentFile.content, currentFile.mime)}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[28px] bg-[var(--md-sys-color-secondary-container)] px-4 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)] whitespace-nowrap"
+                className="apple-pill-active inline-flex h-[36px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] px-4 text-xs font-medium text-[var(--md-sys-color-on-primary)] transition-opacity hover:opacity-90 whitespace-nowrap"
               >
                 <DownloadIcon className="h-3.5 w-3.5" />
-                {currentFile.downloadName}
+                <span>{currentFile.downloadName}</span>
               </button>
             </div>
           </div>
 
-          <div className="mb-3 flex flex-wrap gap-1.5">
-            {(Object.keys(KIT_FILES) as KitFileTab[]).map((tab) => (
+          <div className="apple-pill inline-flex w-fit max-w-full flex-wrap items-center gap-1 rounded-[20px] p-1 sm:rounded-full">
+            {files.map((file, idx) => (
               <button
-                key={tab}
+                key={`${engine}-${file.label}`}
                 type="button"
-                onClick={() => setActiveTab(tab)}
-                className={`min-h-[38px] rounded-[28px] px-4 text-xs font-medium transition-colors whitespace-nowrap ${
-                  activeTab === tab
-                    ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
-                    : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
+                onClick={() => setActiveFileIdx(idx)}
+                className={`min-h-[32px] whitespace-nowrap rounded-full px-3.5 text-xs font-medium transition-all ${
+                  activeFileIdx === idx
+                    ? 'apple-pill-active bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                    : 'text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)]'
                 }`}
               >
-                {tab}
+                {file.label}
               </button>
             ))}
           </div>
 
-          <pre className="max-h-[440px] overflow-auto rounded-[16px] bg-[var(--md-sys-color-surface-container-low)] p-4 font-mono-data text-xs leading-relaxed text-[var(--md-sys-color-on-surface)] md-scroll">
+          <pre className="max-h-[440px] overflow-auto rounded-[16px] border border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface)]/95 p-4 font-mono-data text-xs leading-6 text-[var(--md-sys-color-on-surface)] md-scroll">
             {currentFile.content}
           </pre>
         </section>
 
-        <section className="rounded-[24px] bg-[var(--md-sys-color-surface-container)] p-5">
-          <div className="mb-3 flex items-center justify-between gap-3">
+        {/* Row 3: Windows 11 Run Instructions */}
+        <section className="apple-inset-card flex flex-col gap-3 rounded-[24px] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-              4. Windows 11 Run Instructions
+              4. Windows 11 Run Instructions ({engine === 'python' ? 'Python' : 'Swift'})
             </h2>
             <button
               type="button"
-              onClick={() => copy('win', LAN_KIT_WINDOWS_STEPS)}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-[28px] bg-[var(--md-sys-color-surface-container-high)] px-4 text-xs font-medium text-[var(--md-sys-color-on-surface)] whitespace-nowrap"
+              onClick={() => copy(`win:${engine}`, runSteps)}
+              className="inline-flex h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)]/70 bg-[var(--md-sys-color-surface)]/80 px-3.5 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)] whitespace-nowrap"
             >
-              {copiedId === 'win' ? <CheckIcon className="h-3.5 w-3.5" /> : <CopyIcon className="h-3.5 w-3.5" />}
-              {copiedId === 'win' ? 'Copied' : 'Copy Commands'}
+              {copiedId === `win:${engine}` ? <CheckIcon className="h-3.5 w-3.5" /> : <CopyIcon className="h-3.5 w-3.5" />}
+              <span>{copiedId === `win:${engine}` ? 'Copied' : 'Copy Commands'}</span>
             </button>
           </div>
-          <pre className="overflow-x-auto rounded-[16px] bg-[var(--md-sys-color-surface-container-low)] p-4 font-mono-data text-xs leading-relaxed text-[var(--md-sys-color-on-surface)] md-scroll">
-            {LAN_KIT_WINDOWS_STEPS}
+          <pre className="overflow-x-auto rounded-[16px] border border-[var(--md-sys-color-outline-variant)]/40 bg-[var(--md-sys-color-surface)]/95 p-4 font-mono-data text-xs leading-6 text-[var(--md-sys-color-on-surface)] md-scroll">
+            {runSteps}
           </pre>
         </section>
       </div>

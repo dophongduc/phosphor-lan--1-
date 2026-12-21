@@ -16,17 +16,13 @@ import {
   CloseIcon,
   DownloadIcon,
   HashIcon,
-  MoonIcon,
   OpenTabIcon,
   PlusIcon,
   QrIcon,
   SendIcon,
   ShieldIcon,
-  SunIcon,
   TrashIcon,
   VideoIcon,
-  VolumeIcon,
-  VolumeOffIcon,
 } from './Icons';
 
 interface TerminalViewProps {
@@ -39,7 +35,6 @@ interface TerminalViewProps {
   typingUsers: Record<string, { nick: string; expiresAt: number }>;
   palette: M3Palette;
   mode: M3Mode;
-  soundEnabled: boolean;
   mobileSidebarOpen: boolean;
   onCloseMobileSidebar: () => void;
   onSelectChannel: (channelId: string) => void;
@@ -49,9 +44,6 @@ interface TerminalViewProps {
   onTyping: () => void;
   onPickFile: (file: File) => void;
   onClearChannel: () => void;
-  onChangePalette: (palette: M3Palette) => void;
-  onToggleMode: () => void;
-  onToggleSound: () => void;
   onOpenConnectQr: () => void;
   voiceJoined: boolean;
   voiceMuted: boolean;
@@ -94,13 +86,6 @@ const SLASH_COMMANDS = [
   { cmd: '/export', desc: 'Open LAN Kit' },
 ];
 
-const PALETTE_SWATCHES: Array<{ id: M3Palette; label: string; color: string }> = [
-  { id: 'carbon', label: 'Carbon', color: '#f4f4f5' },
-  { id: 'emerald', label: 'Emerald', color: '#38a169' },
-  { id: 'blue', label: 'Pixel Blue', color: '#3b82f6' },
-  { id: 'violet', label: 'Soft Violet', color: '#8b5cf6' },
-];
-
 function avatarInitial(name: string): string {
   const cleaned = name.trim();
   return cleaned ? cleaned[0].toUpperCase() : '?';
@@ -116,7 +101,6 @@ export function TerminalView({
   typingUsers,
   palette,
   mode,
-  soundEnabled,
   mobileSidebarOpen,
   onCloseMobileSidebar,
   onSelectChannel,
@@ -126,9 +110,6 @@ export function TerminalView({
   onTyping,
   onPickFile,
   onClearChannel,
-  onChangePalette,
-  onToggleMode,
-  onToggleSound,
   onOpenConnectQr,
   voiceJoined,
   voiceMuted,
@@ -274,9 +255,9 @@ export function TerminalView({
   }
 
   const sidebarContent = (
-    <div className="md-scroll flex h-full flex-col gap-3 overflow-y-auto p-3">
+    <div className="flex h-full min-h-0 flex-col gap-3 p-3">
       {/* Desktop Sidebar Brand Mark */}
-      <div className="hidden items-center gap-2 px-2 pb-0.5 pt-1 md:flex">
+      <div className="hidden shrink-0 items-center gap-2 px-2 pb-0.5 pt-1 md:flex">
         <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--md-sys-color-primary)]" aria-hidden="true" />
         <span className="text-[14px] font-semibold tracking-tight text-[var(--md-sys-color-on-surface)]">
           Phosphor LAN
@@ -284,10 +265,19 @@ export function TerminalView({
       </div>
 
       {/* Identity Card */}
-      <section className="apple-inset-card rounded-[22px] p-3">
-        <div className="mb-2 flex items-center justify-between px-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-          <span className="font-medium">Your profile</span>
-          <span className="font-mono-data tabular-nums">{selfPeer.id}</span>
+      <section className="apple-inset-card shrink-0 rounded-[22px] p-3">
+        <div className="mb-2.5 flex items-center gap-2.5 px-0.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--md-sys-color-primary-container)] text-sm font-semibold text-[var(--md-sys-color-on-primary-container)]">
+            {avatarInitial(selfPeer.nick)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
+              Your profile
+            </div>
+            <div className="truncate font-mono-data text-[11px] tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
+              ID · {selfPeer.id}
+            </div>
+          </div>
         </div>
         <form onSubmit={handleNickSubmit} className="flex gap-1.5">
           <input
@@ -306,50 +296,10 @@ export function TerminalView({
             Save
           </button>
         </form>
-
-        <div className="mt-2.5 flex flex-col gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              onOpenConnectQr();
-              onCloseMobileSidebar();
-            }}
-            className="apple-pill-active flex min-h-[40px] w-full items-center justify-between rounded-full bg-[var(--md-sys-color-secondary-container)] px-3.5 py-2 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)] transition-opacity hover:opacity-90 md:min-h-[36px]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <QrIcon className="h-4 w-4 shrink-0" />
-              Connect QR
-            </span>
-            <span className="text-[11px] opacity-80">Share</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              onOpenSecurity();
-              onCloseMobileSidebar();
-            }}
-            className="flex min-h-[40px] w-full items-center justify-between rounded-full px-3.5 py-2 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)]/60 md:min-h-[36px]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <ShieldIcon className="h-4 w-4 shrink-0 text-[var(--md-sys-color-primary)]" />
-              Security / 2FA
-            </span>
-            <span
-              className={`rounded-full px-2 py-0.5 text-[11px] ${
-                totpEnabled
-                  ? 'bg-[var(--md-sys-color-primary-container)] font-semibold text-[var(--md-sys-color-on-primary-container)]'
-                  : 'text-[var(--md-sys-color-on-surface-variant)]'
-              }`}
-            >
-              {totpEnabled ? 'On' : 'Off'}
-            </span>
-          </button>
-        </div>
       </section>
 
       {/* Rooms */}
-      <section className="border-t border-[var(--md-sys-color-outline-variant)]/40 pt-3">
+      <section className="flex shrink-0 flex-col border-t border-[var(--md-sys-color-outline-variant)]/40 pt-3">
         <div className="mb-2 flex items-center justify-between px-2.5">
           <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">Rooms</span>
           <button
@@ -382,7 +332,7 @@ export function TerminalView({
           </form>
         )}
 
-        <div className="flex flex-col gap-1">
+        <div className="md-scroll flex max-h-[210px] flex-col gap-1 overflow-y-auto">
           {rooms.map((room) => {
             const channelId = `room:${room.id}`;
             const active = activeChannel === channelId;
@@ -416,29 +366,39 @@ export function TerminalView({
         </div>
       </section>
 
-      {/* Nearby Peers */}
-      <section className="min-h-0 flex-1 border-t border-[var(--md-sys-color-outline-variant)]/40 pt-3">
-        <div className="mb-2 flex items-center justify-between px-2.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+      {/* Nearby Peers — expands to fill all remaining space */}
+      <section className="flex min-h-0 flex-1 flex-col border-t border-[var(--md-sys-color-outline-variant)]/40 pt-3">
+        <div className="mb-2 flex shrink-0 items-center justify-between px-2.5 text-xs text-[var(--md-sys-color-on-surface-variant)]">
           <span className="font-medium">Nearby peers</span>
-          <span className="tabular-nums">{peers.length}</span>
+          <span className="rounded-full bg-[var(--md-sys-color-surface-container-high)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[var(--md-sys-color-on-surface)]">
+            {peers.length}
+          </span>
         </div>
 
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2.5 rounded-full px-2 py-1.5 text-sm text-[var(--md-sys-color-on-surface)]">
+        <div className="md-scroll flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+          <div className="flex shrink-0 items-center gap-2.5 rounded-full bg-[var(--md-sys-color-surface)]/45 px-2.5 py-2 text-sm text-[var(--md-sys-color-on-surface)]">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--md-sys-color-primary-container)] text-xs font-semibold text-[var(--md-sys-color-on-primary-container)]">
               {avatarInitial(selfPeer.nick)}
             </div>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">{selfPeer.nick}</div>
               <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-                You{voiceJoined ? (voiceMuted ? ' · Muted' : ' · In voice') : ''}
+                You{voiceJoined ? (voiceMuted ? ' · Muted' : ' · In voice') : videoJoined ? ' · In video' : ''}
               </div>
             </div>
           </div>
 
           {otherPeers.length === 0 ? (
-            <div className="apple-inset-card mt-1 rounded-[18px] p-3 text-xs leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
-              No other peers detected yet. Open a second tab to chat locally or share your Connect QR.
+            <div className="mt-1 flex flex-1 flex-col items-center justify-center gap-2.5 rounded-[20px] border border-dashed border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-surface)]/40 p-4 text-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]">
+                <QrIcon className="h-5 w-5" />
+              </div>
+              <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
+                No other peers yet
+              </div>
+              <p className="max-w-[200px] text-[11px] leading-relaxed text-[var(--md-sys-color-on-surface-variant)]">
+                Open a second local tab or share your Connect QR to pair nearby devices.
+              </p>
             </div>
           ) : (
             otherPeers.map((peer) => {
@@ -454,7 +414,7 @@ export function TerminalView({
                     onSelectChannel(dmId);
                     onCloseMobileSidebar();
                   }}
-                  className={`flex min-h-[46px] items-center gap-2.5 rounded-full px-2.5 py-1.5 text-left transition-all ${
+                  className={`flex min-h-[46px] shrink-0 items-center gap-2.5 rounded-full px-2.5 py-1.5 text-left transition-all ${
                     active
                       ? 'apple-pill-active bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
                       : 'text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)]/55'
@@ -488,57 +448,60 @@ export function TerminalView({
         </div>
       </section>
 
-      {/* Material 3 Theme Picker */}
-      <section className="border-t border-[var(--md-sys-color-outline-variant)]/40 pt-3">
-        <div className="apple-inset-card rounded-[22px] p-3">
-          <div className="mb-2.5 flex items-center justify-between px-1">
-            <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">Appearance</span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={onToggleMode}
-                aria-label={`Switch to ${mode === 'dark' ? 'light' : 'dark'} mode`}
-                className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface)]/70 px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)]/80"
-              >
-                {mode === 'dark' ? <SunIcon className="h-3.5 w-3.5" /> : <MoonIcon className="h-3.5 w-3.5" />}
-                <span>{mode === 'dark' ? 'Light' : 'Dark'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={onToggleSound}
-                aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
-                className="inline-flex h-[32px] w-[32px] items-center justify-center rounded-full bg-[var(--md-sys-color-surface)]/70 text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)]/80"
-              >
-                {soundEnabled ? <VolumeIcon className="h-4 w-4" /> : <VolumeOffIcon className="h-4 w-4" />}
-              </button>
-            </div>
-          </div>
+      {/* Pinned Bottom Quick Actions */}
+      <section className="apple-inset-card mt-auto flex shrink-0 flex-col gap-1.5 rounded-[22px] p-2.5">
+        <button
+          type="button"
+          onClick={() => {
+            onOpenConnectQr();
+            onCloseMobileSidebar();
+          }}
+          className="apple-pill-active flex min-h-[42px] w-full items-center justify-between rounded-full bg-[var(--md-sys-color-primary)] px-3.5 py-2 text-xs font-medium text-[var(--md-sys-color-on-primary)] transition-opacity hover:opacity-90 md:min-h-[38px]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <QrIcon className="h-4 w-4 shrink-0" />
+            Connect QR
+          </span>
+          <span className="text-[11px] opacity-80">Share</span>
+        </button>
 
-          <div className="grid grid-cols-2 gap-1.5">
-            {PALETTE_SWATCHES.map((swatch) => {
-              const selected = palette === swatch.id;
-              return (
-                <button
-                  key={swatch.id}
-                  type="button"
-                  onClick={() => onChangePalette(swatch.id)}
-                  className={`flex min-h-[36px] items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition-all lg:gap-2 lg:px-3 lg:text-xs ${
-                    selected
-                      ? 'apple-pill-active bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] ring-1 ring-[var(--md-sys-color-primary)]/70'
-                      : 'bg-[var(--md-sys-color-surface)]/55 text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container-highest)]/70'
-                  }`}
-                >
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full ring-1 ring-black/20"
-                    style={{ backgroundColor: swatch.color }}
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">{swatch.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            handleOpenSecondTab();
+            onCloseMobileSidebar();
+          }}
+          className="flex min-h-[40px] w-full items-center justify-between rounded-full px-3.5 py-2 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)]/60 md:min-h-[36px]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <OpenTabIcon className="h-4 w-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+            Open Local Tab
+          </span>
+          <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">New</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            onOpenSecurity();
+            onCloseMobileSidebar();
+          }}
+          className="flex min-h-[40px] w-full items-center justify-between rounded-full px-3.5 py-2 text-xs font-medium text-[var(--md-sys-color-on-surface)] transition-colors hover:bg-[var(--md-sys-color-surface-container-highest)]/60 md:min-h-[36px]"
+        >
+          <span className="inline-flex items-center gap-2">
+            <ShieldIcon className="h-4 w-4 shrink-0 text-[var(--md-sys-color-primary)]" />
+            Security / 2FA
+          </span>
+          <span
+            className={`rounded-full px-2 py-0.5 text-[11px] ${
+              totpEnabled
+                ? 'bg-[var(--md-sys-color-primary-container)] font-semibold text-[var(--md-sys-color-on-primary-container)]'
+                : 'text-[var(--md-sys-color-on-surface-variant)]'
+            }`}
+          >
+            {totpEnabled ? 'On' : 'Off'}
+          </span>
+        </button>
       </section>
     </div>
   );

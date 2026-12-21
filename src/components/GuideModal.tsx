@@ -152,7 +152,7 @@ export function GuideModal({ onClose, onOpenDirectLink, onOpenLanKit }: GuideMod
                 <strong className="text-[var(--md-sys-color-on-surface)]">Video Call:</strong> Tap <strong>Video Call</strong> next to <strong>Join Voice</strong> for 720p P2P video with Mute, Camera On/Off, Flip Camera, and a collapsible PiP window. Click <strong>End Call</strong> to turn off the camera immediately.
               </li>
               <li>
-                <strong className="text-[var(--md-sys-color-on-surface)]">Appearance &amp; 2FA:</strong> Switch Dark/Light mode or pick Carbon, Emerald, Pixel Blue, or Soft Violet in the sidebar, and enable optional offline <strong>2FA</strong> under your profile.
+                <strong className="text-[var(--md-sys-color-on-surface)]">Appearance &amp; 2FA:</strong> Switch Dark/Light mode or pick Carbon, Emerald, Pixel Blue, or Soft Violet from the top bar, and enable optional offline <strong>2FA</strong> under your profile.
               </li>
             </ul>
           </section>
