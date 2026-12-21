@@ -193,6 +193,8 @@ python server.py
 
 4. Open `http://<host-local-ip>:8000` on another device in the same network.
 
+ 5.Swift LAN: Place Package.swift, Sources/App/main.swift, and static/index.html in a folder, set $env:LAN_CHAT_IP="<your-local-ip>", and run swift run (first build fetches Vapor once; afterward runs 100% offline).
+
 Check the LAN Kit panel for the exact generated files and startup instructions.
 
 ## Important Browser & iOS Safari Notes
